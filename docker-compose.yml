@@ -1,0 +1,11 @@
+services:
+  movie-night:
+    image: ghcr.io/jlittle964/jubilant-journey:latest
+    build: .
+    container_name: movie-night
+    restart: unless-stopped
+    ports:
+      - "8686:8080"
+    env_file: .env
+    volumes:
+      - ./data:/data

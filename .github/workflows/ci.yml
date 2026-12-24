@@ -1,0 +1,41 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm test
+
+  image:
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    env:
+      IMAGE: ghcr.io/${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build
+        run: docker build --label org.opencontainers.image.source=https://github.com/${{ github.repository }} -t "$IMAGE:latest" -t "$IMAGE:${{ github.sha }}" .
+      - name: Start it and check it answers
+        run: |
+          docker run -d --name app -e PROFILES=Alex,Sam -p 8080:8080 "$IMAGE:latest"
+          for i in $(seq 20); do curl -fs localhost:8080/api/profiles && exit 0; sleep 1; done
+          docker logs app; exit 1
+      - name: Publish
+        if: github.event_name == 'push'
+        run: |
+          echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+          docker push --all-tags "$IMAGE"

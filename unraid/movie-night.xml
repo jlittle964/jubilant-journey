@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<Container version="2">
+  <Name>movie-night</Name>
+  <Repository>ghcr.io/jlittle964/jubilant-journey:latest</Repository>
+  <Registry>https://github.com/jlittle964/jubilant-journey/pkgs/container/jubilant-journey</Registry>
+  <Network>bridge</Network>
+  <Privileged>false</Privileged>
+  <Overview>Two people swipe through your Plex movies on their phones. When both like one, it's a match.</Overview>
+  <Project>https://github.com/jlittle964/jubilant-journey</Project>
+  <Category>MediaApp:Video</Category>
+  <WebUI>http://[IP]:[PORT:8080]/</WebUI>
+  <Icon>https://raw.githubusercontent.com/jlittle964/jubilant-journey/main/public/icon-512.png</Icon>
+  <Config Name="Web page port" Target="8080" Default="8686" Mode="tcp" Description="The port you open on your phones" Type="Port" Display="always" Required="true" Mask="false">8686</Config>
+  <Config Name="App data" Target="/data" Default="/mnt/user/appdata/movie-night" Mode="rw" Description="Swipes, settings and Trakt sign-ins" Type="Path" Display="always" Required="true" Mask="false">/mnt/user/appdata/movie-night</Config>
+  <Config Name="Profiles" Target="PROFILES" Default="" Description="Two names separated by a comma. The first one starts out as the Plex server owner." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Plex address" Target="PLEX_URL" Default="" Description="For example http://192.168.1.10:32400. Use the server's IP address, not localhost." Type="Variable" Display="always" Required="true" Mask="false"/>
+  <Config Name="Plex token" Target="PLEX_TOKEN" Default="" Description="The server owner's X-Plex-Token" Type="Variable" Display="always" Required="true" Mask="true"/>
+  <Config Name="Plex libraries" Target="PLEX_LIBRARIES" Default="" Description="Movie library names separated by commas. Empty uses all of them." Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Tautulli address" Target="TAUTULLI_URL" Default="" Description="For example http://192.168.1.10:8181" Type="Variable" Display="always" Required="false" Mask="false"/>
+  <Config Name="Tautulli API key" Target="TAUTULLI_API_KEY" Default="" Description="Tautulli, Settings, Web Interface" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Trakt client ID" Target="TRAKT_CLIENT_ID" Default="" Description="From your own Trakt API app" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="Trakt client secret" Target="TRAKT_CLIENT_SECRET" Default="" Description="From your own Trakt API app" Type="Variable" Display="always" Required="false" Mask="true"/>
+  <Config Name="TMDB API key" Target="TMDB_API_KEY" Default="" Description="Links straight to the trailer instead of a YouTube search" Type="Variable" Display="advanced" Required="false" Mask="true"/>
+  <Config Name="Minutes between updates" Target="SYNC_MINUTES" Default="60" Description="How often to re-read Plex and watch history" Type="Variable" Display="advanced" Required="false" Mask="false">60</Config>
+</Container>
