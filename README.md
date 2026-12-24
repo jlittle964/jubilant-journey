@@ -29,6 +29,10 @@ With Docker Compose instead: copy `.env.example` to `.env`, fill it in, `mkdir d
 | Trakt | Anything that reports to Trakt, including Infuse | [Create an API app](https://trakt.tv/oauth/applications), set its ID and secret, then tap Connect for each person |
 | The eye button | Movies watched anywhere else | None |
 
+## On watched movies
+
+With "rewatch OK" on, a movie either person has seen shows the Plex server owner's own star rating, or its Rotten Tomatoes score if they never rated it. Each person can also pick a Plex collection of comfort movies in the app, and those cards are marked.
+
 ## Trailers
 
 The trailer button opens a YouTube search for the trailer. With a free [TMDB API key](https://www.themoviedb.org/settings/api) it opens the exact video.

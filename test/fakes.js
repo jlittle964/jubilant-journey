@@ -3,9 +3,9 @@ import { createServer } from 'node:http';
 const COLORS = ['#22577a', '#7a2f3b', '#386641', '#6d597a', '#9c5b1c', '#30475e'];
 
 export const FILMS = [
-  { key: 1, title: 'The Long Harbour', year: 2019, min: 104, genres: ['Drama', 'Mystery', 'Thriller'], rt: 9.1, imdbId: 'tt01', tmdbId: '101', viewCount: 1 },
+  { key: 1, title: 'The Long Harbour', year: 2019, min: 104, genres: ['Drama', 'Mystery', 'Thriller'], rt: 9.1, imdbId: 'tt01', tmdbId: '101', viewCount: 1, stars: 9 },
   { key: 2, title: 'Paper Lanterns', year: 2021, min: 88, genres: ['Comedy', 'Romance'], rt: 7.4, imdbId: 'tt02', tmdbId: '102' },
-  { key: 3, title: 'Low Orbit', year: 2016, min: 131, genres: ['Science Fiction', 'Adventure'], rt: 8.6, imdbId: 'tt03', tmdbId: '103' },
+  { key: 3, title: 'Low Orbit', year: 2016, min: 131, genres: ['Science Fiction', 'Adventure'], rt: 8.6, stars: 6, imdbId: 'tt03', tmdbId: '103' },
   { key: 4, title: 'Second Helping', year: 2023, min: 97, genres: ['Comedy'], rt: 6.8, imdbId: 'tt04', tmdbId: '104' },
   { key: 5, title: 'The Cartographer of Everything and Its Several Edges', year: 2011, min: 156, genres: ['Adventure', 'Drama'], rt: 8.9, imdbId: 'tt05', tmdbId: '105' },
   { key: 6, title: 'Night Bus', year: 2008, min: 91, genres: ['Thriller', 'Comedy'], rt: 7.9, imdbId: 'tt06', tmdbId: '106' },
@@ -22,7 +22,7 @@ export async function startFakes() {
     // Real Plex listings shorten this list too.
     Genre: f.genres.slice(0, 1).map((tag) => ({ tag })),
     Guid: [{ id: `imdb://${f.imdbId}` }, { id: `tmdb://${f.tmdbId}` }],
-    viewCount: f.viewCount,
+    viewCount: f.viewCount, userRating: f.stars,
     ...(f.rt && { audienceRating: f.rt, audienceRatingImage: 'rottentomatoes://image.rating.upright', rating: f.rt - 0.5, ratingImage: 'imdb://image.rating' }),
   });
 
@@ -41,6 +41,13 @@ export async function startFakes() {
     }
     if (url.pathname === '/library/sections') {
       return json({ MediaContainer: { Directory: [{ key: '1', type: 'movie', title: 'Movies' }, { key: '2', type: 'show', title: 'TV' }, { key: '3', type: 'movie', title: '4K' }] } });
+    }
+    if (/^\/library\/sections\/\d\/collections$/.test(url.pathname)) {
+      // Real names can start with an invisible left-to-right mark.
+      return json({ MediaContainer: url.pathname.includes('/1/') ? { Metadata: [{ ratingKey: '70', title: '\u200eCosy Films' }, { ratingKey: '71', title: 'Other' }] } : {} });
+    }
+    if (url.pathname === '/library/collections/70/children') {
+      return json({ MediaContainer: { Metadata: fake.films.filter((f) => [1, 2].includes(f.key)).map(plexItem) } });
     }
     if (/^\/library\/sections\/\d\/genre$/.test(url.pathname)) {
       const names = [...new Set(fake.films.flatMap((f) => f.genres))];

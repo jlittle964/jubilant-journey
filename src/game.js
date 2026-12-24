@@ -17,8 +17,16 @@ export function createGame(db, profiles) {
     if (!ids.includes(profile)) throw new BadRequest('Unknown profile');
   }
 
+  const seenBy = db.prepare('SELECT 1 FROM watched WHERE movie = ? LIMIT 1');
+  const comfortOf = db.prepare('SELECT profile FROM comfort WHERE movie = ? ORDER BY profile');
+
   function toCard(row) {
+    const seen = Boolean(seenBy.get(row.id));
     return {
+      seen,
+      // Plex keeps ratings out of 10 and shows them as five stars.
+      ourRating: seen && row.owner_rating ? row.owner_rating / 2 : null,
+      comfort: comfortOf.all(row.id).map((r) => r.profile),
       id: row.id,
       title: row.title,
       year: row.year,

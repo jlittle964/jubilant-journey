@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { afterEach, beforeEach, test } from 'node:test';
 import { loadConfig } from '../src/config.js';
 import { openDb } from '../src/db.js';
@@ -94,6 +97,39 @@ test('new to both leaves out what either person has seen', async () => {
   assert.deepEqual((await deckIds(1)).sort(), [4, 5, 6, 7].map(guid));
   await filters({ rewatch: true });
   assert.equal((await deckIds(1)).length, 7);
+});
+
+test('watched movies carry our own rating, and comfort movies are marked', async () => {
+  await boot();
+  await filters({});
+  const card = async (key) => (await state(1)).deck.cards.find((c) => c.id === guid(key));
+  assert.equal((await card(1)).ourRating, 4.5);
+  assert.equal((await card(1)).seen, true);
+  assert.equal((await card(3)).ourRating, null, 'rated but not seen by either');
+  assert.deepEqual((await card(1)).comfort, []);
+
+  assert.deepEqual((await get('/api/settings')).collections, ['Cosy Films', 'Other']);
+  await post('/api/settings', { plexOwner: 1, tautulli: {}, comfort: { 2: 'Cosy Films' } });
+  await app.sync.run();
+  assert.deepEqual((await card(1)).comfort, [2]);
+  assert.deepEqual((await card(2)).comfort, [2]);
+  assert.deepEqual((await card(4)).comfort, []);
+
+  await post('/api/settings', { plexOwner: 1, tautulli: {}, comfort: { 2: 'Gone' } });
+  await app.sync.run();
+  assert.match((await state(1)).sync.errors.comfort, /no collection called "Gone"/);
+  assert.deepEqual((await card(1)).comfort, [2], 'a missing collection keeps the last good list');
+});
+
+test('opens a database from version 1.0', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'movie-night-'));
+  const old = openDb(dir);
+  old.exec('ALTER TABLE movies DROP COLUMN owner_rating');
+  old.close();
+  const reopened = openDb(dir);
+  assert.ok(reopened.prepare('PRAGMA table_info(movies)').all().some((c) => c.name === 'owner_rating'));
+  reopened.close();
+  rmSync(dir, { recursive: true });
 });
 
 test('seen it marks the movie for later nights, and undo takes that back', async () => {
