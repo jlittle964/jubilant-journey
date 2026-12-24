@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Movie Night</title>
+<meta name="theme-color" content="#1d0e12">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Movie Night">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="/icon-180.png">
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7a4.3 4.3 0 0 1 7.5 2.8C19.5 15.4 12 20 12 20z"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M8 5L4 9l4 4M4 9h10a5.5 5.5 0 0 1 0 11h-3"/></symbol>
+  <symbol id="i-tune" viewBox="0 0 24 24"><path d="M4 8h9M19 8h1M4 16h1M11 16h9"/><circle cx="16" cy="8" r="2.6"/><circle cx="8" cy="16" r="2.6"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+</svg>
+
+<main id="who" class="who" hidden>
+  <h1>Who's picking?</h1>
+  <div id="who-list"></div>
+</main>
+
+<div id="app" class="app" hidden>
+  <header>
+    <button id="open-filters" class="tonight"><svg><use href="#i-tune"/></svg><span id="filter-summary"></span></button>
+    <button id="open-matches" class="round-btn" aria-label="Matches"><svg><use href="#i-heart"/></svg><b id="match-count" hidden></b></button>
+    <button id="open-settings" class="round-btn initial" aria-label="Profile and settings"></button>
+  </header>
+  <section id="stage" class="stage" aria-label="Movies"></section>
+  <nav class="actions">
+    <button id="undo" class="act small" aria-label="Undo last swipe"><svg><use href="#i-undo"/></svg></button>
+    <button id="pass" class="act" aria-label="Not tonight"><svg><use href="#i-x"/></svg></button>
+    <button id="like" class="act like" aria-label="I'd watch this"><svg><use href="#i-heart"/></svg></button>
+    <button id="seen" class="act small" aria-label="I've already seen it"><svg><use href="#i-eye"/></svg></button>
+  </nav>
+</div>
+
+<dialog id="sheet" class="sheet"><div id="sheet-body"></div></dialog>
+<dialog id="match" class="match" aria-labelledby="match-title"></dialog>
+<div id="toast" class="toast" role="status"></div>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
