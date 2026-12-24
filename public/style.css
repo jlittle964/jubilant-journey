@@ -122,3 +122,11 @@ a { color: var(--gold); }
 @media (max-height: 640px) { .stub { padding: 14px 16px 12px; } .stub h2 { font-size: 21px; -webkit-line-clamp: 1; } .row { margin-top: 8px; } .act { width: 58px; height: 58px; } .stage { margin: 10px 0; } }
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation: none !important; transition: none !important; } }
 .sheet a.btn { background: var(--paper); color: var(--ink); }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; }
+.badge { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px 5px 9px; border-radius: 16px; background: var(--ink); color: var(--paper); font-size: 14px; line-height: 1.3; font-weight: 600; }
+.badge svg { width: 17px; height: 17px; }
+.badge.comfort { background: #f3b6b0; color: var(--ink); }
+.art .badges { position: absolute; left: 14px; right: 14px; bottom: 16px; }
+.sheet .badges { margin-bottom: 18px; }
+.match-row .badges { margin: 6px 0 0; }
+.match-row .badge { font-size: 13px; }

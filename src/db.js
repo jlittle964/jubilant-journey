@@ -17,6 +17,7 @@ const SCHEMA = `
     imdb TEXT,
     tmdb TEXT,
     owner_watched INTEGER NOT NULL DEFAULT 0,
+    owner_rating REAL,              -- the Plex owner's own rating, out of 10
     available INTEGER NOT NULL DEFAULT 1
   );
   CREATE TABLE IF NOT EXISTS watched (
@@ -24,6 +25,11 @@ const SCHEMA = `
     movie TEXT NOT NULL,
     source TEXT NOT NULL,           -- plex, tautulli, trakt or manual
     PRIMARY KEY (profile, movie, source)
+  );
+  CREATE TABLE IF NOT EXISTS comfort (
+    profile INTEGER NOT NULL,
+    movie TEXT NOT NULL,
+    PRIMARY KEY (profile, movie)
   );
   CREATE TABLE IF NOT EXISTS rounds (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,6 +57,10 @@ export function openDb(dataDir) {
     db.exec('PRAGMA journal_mode = WAL');
   }
   db.exec(SCHEMA);
+  // Databases made before 1.1 lack this column.
+  if (!db.prepare('PRAGMA table_info(movies)').all().some((c) => c.name === 'owner_rating')) {
+    db.exec('ALTER TABLE movies ADD COLUMN owner_rating REAL');
+  }
   if (!db.prepare('SELECT 1 FROM rounds LIMIT 1').get()) db.exec('INSERT INTO rounds DEFAULT VALUES');
   return db;
 }

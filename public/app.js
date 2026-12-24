@@ -121,6 +121,24 @@ function trailerLink(card, className, ...content) {
   return link;
 }
 
+/** "Seen", with your own Plex stars, or the Rotten Tomatoes score when you never rated it. */
+function seenText(card) {
+  if (!card.seen) return null;
+  if (card.ourRating) return `Seen, we gave it ${card.ourRating}/5`;
+  const rt = ['RT critics', 'RT audience'].map((label) => card.ratings.find((r) => r.label === label)).find(Boolean);
+  return rt ? `Seen, ${rt.value} on Rotten Tomatoes` : 'Seen';
+}
+const comfortText = (card) => (card.comfort.length
+  ? `${card.comfort.map((id) => `${profiles.find((p) => p.id === id).name}'s`).join(' and ')} comfort movie` : null);
+
+function badges(card) {
+  const seen = seenText(card);
+  const comfort = comfortText(card);
+  return (seen || comfort) && el('div', { className: 'badges' },
+    comfort && el('span', { className: 'badge comfort' }, icon('sofa'), comfort),
+    seen && el('span', { className: 'badge' }, icon(card.ourRating ? 'star' : 'eye'), seen));
+}
+
 function buildCard(card) {
   const art = el('div', { className: 'art' });
   const noArt = () => art.prepend(el('div', { className: 'no-art' }, card.title));
@@ -128,6 +146,8 @@ function buildCard(card) {
     art.append(el('img', { alt: '', draggable: false, src: card.poster, onerror(e) { e.target.remove(); noArt(); } }));
   } else noArt();
   art.append(el('div', { className: 'verdict yes' }, "Let's watch"), el('div', { className: 'verdict no' }, 'Not tonight'));
+  const marks = badges(card);
+  if (marks) art.append(marks);
   const facts = [card.year, card.contentRating, card.genres.slice(0, 3).join(', ')].filter(Boolean).join(' · ');
   return el('article', { className: 'card' }, art,
     el('div', { className: 'stub' },
@@ -295,6 +315,7 @@ function showDetails(card) {
   openSheet = null;
   sheet(card.title,
     el('p', { className: 'group hint' }, [runtime(card.runtime), card.year, card.contentRating, card.genres.join(', ')].filter(Boolean).join(' · ')),
+    badges(card),
     el('p', { className: 'group' }, card.summary || 'Plex has no description for this one.'),
     trailerLink(card, 'btn', icon('play'), 'Trailer'));
 }
@@ -305,7 +326,7 @@ function showMatches() {
     state.matches.length
       ? el('div', { className: 'group' }, state.matches.map((m) => el('div', { className: 'match-row' },
         m.poster ? el('img', { src: m.poster, alt: '' }) : el('span', { className: 'blank' }),
-        el('div', {}, el('strong', {}, m.title), el('span', { className: 'hint' }, [runtime(m.runtime), m.year].filter(Boolean).join(' · '))),
+        el('div', {}, el('strong', {}, m.title), el('span', { className: 'hint' }, [runtime(m.runtime), m.year].filter(Boolean).join(' · ')), badges(m)),
         trailerLink(m, 'icon-link', icon('play')))))
       : el('p', { className: 'group hint' }, 'Nothing yet. When you both like a movie, it lands here.'),
     newNightButton());
@@ -378,8 +399,8 @@ async function showSettings() {
     el('button', { className: 'pill quiet wide group', onclick: () => { $('sheet').close(); choosePerson(); } }, 'Switch person'),
     problems.map((p) => el('div', { className: 'problem' }, p)),
     el('div', { className: 'group' },
-      el('h3', {}, 'What each of you has seen'),
-      el('p', { className: 'hint group' }, 'This decides what counts as new to both.'),
+      el('h3', {}, 'About each of you'),
+      el('p', { className: 'hint group' }, 'History decides what counts as new to both. Comfort movies is a Plex collection to mark on the cards.'),
       profiles.map((p) => el('div', { className: 'person' },
         el('h3', {}, p.name),
         el('p', { className: 'hint' }, `Seen in this library: ${s.watched[p.id]}`),
@@ -390,7 +411,10 @@ async function showSettings() {
         s.tautulli.configured && el('label', { className: 'field' }, 'Tautulli user', el('select', {
           onchange: (e) => save((x) => { x.tautulli = { ...x.tautulli, [p.id]: e.target.value }; }),
         }, el('option', { value: '' }, 'None'), s.tautulli.users.map((u) => el('option', { value: u.id, selected: s.sources.tautulli[p.id] === u.id }, u.name)))),
-        s.trakt.configured && trakt(p)))),
+        s.trakt.configured && trakt(p),
+        s.collections.length > 0 && el('label', { className: 'field' }, 'Comfort movies', el('select', {
+          onchange: (e) => save((x) => { x.comfort = { ...x.comfort, [p.id]: e.target.value }; }),
+        }, el('option', { value: '' }, 'None'), s.collections.map((name) => el('option', { value: name, selected: s.sources.comfort?.[p.id] === name }, name))))))),
     el('p', { className: 'hint group' }, s.sync.running ? 'Updating from Plex now.' : s.sync.lastSync ? `Last updated ${new Date(s.sync.lastSync).toLocaleString([], { dateStyle: 'medium', timeStyle: 'short' })}` : 'Not updated yet'),
     el('button', { className: 'pill quiet wide', disabled: s.sync.running, onclick: () => api('sync', {}).catch((e) => toast(e.message)) }, 'Update library'));
 }

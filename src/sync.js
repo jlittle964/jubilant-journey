@@ -66,6 +66,9 @@ export function createSync(db, config, onChange = () => {}) {
   /** Plex account watch marks belong to the server owner. The first profile, unless changed. */
   const sources = () => getSetting(db, 'sources', { plexOwner: config.profiles[0].id, tautulli: {} });
 
+  /** Collection names can hold invisible characters that Plex's own editor leaves behind. */
+  const cleanName = (name) => name.replace(/\p{Cf}/gu, '').trim();
+
   async function plexGet(path, params = {}) {
     const url = `${config.plex.url}${path}?${new URLSearchParams(params)}`;
     const { data } = await getJson('Plex', url, { headers: { ...plexHeaders(config), Accept: 'application/json' } });
@@ -84,9 +87,38 @@ export function createSync(db, config, onChange = () => {}) {
     }
   }
 
-  async function syncPlex() {
-    const sections = ((await plexGet('/library/sections')).Directory ?? []).filter((s) => s.type === 'movie'
+  async function movieSections() {
+    return ((await plexGet('/library/sections')).Directory ?? []).filter((s) => s.type === 'movie'
       && (!config.plex.libraries.length || config.plex.libraries.includes(s.title.toLowerCase())));
+  }
+
+  async function collections() {
+    const lists = await Promise.all((await movieSections()).map((s) => plexGet(`/library/sections/${s.key}/collections`)));
+    return lists.flatMap((l) => l.Metadata ?? []).map((c) => ({ key: c.ratingKey, name: cleanName(c.title) }));
+  }
+
+  /** Each person can name a Plex collection of their comfort movies. */
+  async function syncComfort() {
+    const chosen = Object.entries(sources().comfort ?? {});
+    const all = chosen.length ? await collections() : [];
+    const rows = [];
+    for (const [profile, name] of chosen) {
+      const found = all.filter((c) => c.name === name);
+      if (!found.length) throw new Error(`Plex has no collection called "${name}"`);
+      for (const { key } of found) {
+        const items = (await plexGet(`/library/collections/${key}/children`)).Metadata ?? [];
+        rows.push(...items.map((m) => [Number(profile), m.guid || `plex-item://${m.ratingKey}`]));
+      }
+    }
+    transaction(db, () => {
+      db.exec('DELETE FROM comfort');
+      const add = db.prepare('INSERT OR IGNORE INTO comfort (profile, movie) VALUES (?, ?)');
+      for (const row of rows) add.run(...row);
+    });
+  }
+
+  async function syncPlex() {
+    const sections = await movieSections();
     if (!sections.length) throw new Error('No matching movie library found in Plex');
 
     const movies = new Map();
@@ -109,9 +141,11 @@ export function createSync(db, config, onChange = () => {}) {
           imdb: guid('imdb://'),
           tmdb: guid('tmdb://'),
           watched: 0,
+          ownerRating: null,
           genres: new Set((item.Genre ?? []).map((g) => g.tag)),
         };
         if (item.viewCount > 0) movie.watched = 1;
+        movie.ownerRating ??= item.userRating || null;
         movies.set(id, movie);
         byKey.set(String(item.ratingKey), movie);
       }
@@ -126,15 +160,16 @@ export function createSync(db, config, onChange = () => {}) {
     transaction(db, () => {
       db.exec('UPDATE movies SET available = 0');
       const save = db.prepare(`
-        INSERT INTO movies (id, rating_key, title, year, runtime, summary, content_rating, thumb, genres, ratings, imdb, tmdb, owner_watched, available)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
+        INSERT INTO movies (id, rating_key, title, year, runtime, summary, content_rating, thumb, genres, ratings, imdb, tmdb, owner_watched, owner_rating, available)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1)
         ON CONFLICT (id) DO UPDATE SET rating_key = excluded.rating_key, title = excluded.title, year = excluded.year,
           runtime = excluded.runtime, summary = excluded.summary, content_rating = excluded.content_rating,
           thumb = excluded.thumb, genres = excluded.genres, ratings = excluded.ratings, imdb = excluded.imdb,
-          tmdb = excluded.tmdb, owner_watched = excluded.owner_watched, available = 1`);
+          tmdb = excluded.tmdb, owner_watched = excluded.owner_watched,
+          owner_rating = excluded.owner_rating, available = 1`);
       for (const m of movies.values()) {
         save.run(m.id, m.ratingKey, m.title, m.year, m.runtime, m.summary, m.contentRating, m.thumb,
-          JSON.stringify([...m.genres].sort()), JSON.stringify(m.ratings), m.imdb, m.tmdb, m.watched);
+          JSON.stringify([...m.genres].sort()), JSON.stringify(m.ratings), m.imdb, m.tmdb, m.watched, m.ownerRating);
       }
     });
   }
@@ -236,8 +271,10 @@ export function createSync(db, config, onChange = () => {}) {
     const attempt = async (name, fn) => {
       try { await fn(); } catch (err) { errors[name] = err.message; console.error(`Sync: ${err.message}`); }
     };
-    if (plexConfigured()) await attempt('plex', syncPlex);
-    else errors.plex = 'Set PLEX_URL and PLEX_TOKEN on the container';
+    if (plexConfigured()) {
+      await attempt('plex', syncPlex);
+      if (!errors.plex) await attempt('comfort', syncComfort);
+    } else errors.plex = 'Set PLEX_URL and PLEX_TOKEN on the container';
     applyPlexOwner();
     for (const { id } of config.profiles) {
       const user = sources().tautulli[id];
@@ -320,9 +357,12 @@ export function createSync(db, config, onChange = () => {}) {
           .map((u) => ({ id: String(u.user_id), name: u.friendly_name || u.username }));
       } catch (err) { tautulliError = err.message; }
     }
+    // Without Plex the picker just keeps showing the saved choice.
+    const names = plexConfigured() ? await collections().then((all) => all.map((c) => c.name), () => []) : [];
     const count = db.prepare('SELECT COUNT(DISTINCT movie) AS n FROM watched WHERE profile = ?');
     return {
       sources: sources(),
+      collections: [...new Set([...names, ...Object.values(sources().comfort ?? {})])].sort((a, b) => a.localeCompare(b)),
       tautulli: { configured: tautulliConfigured(), users, error: tautulliError },
       trakt: {
         configured: traktConfigured(),
@@ -336,11 +376,12 @@ export function createSync(db, config, onChange = () => {}) {
     };
   }
 
-  function setSources({ plexOwner, tautulli: users = {} }) {
+  function setSources({ plexOwner, tautulli: users = {}, comfort = {} }) {
     const valid = config.profiles.map((p) => p.id);
     setSetting(db, 'sources', {
       plexOwner: valid.includes(plexOwner) ? plexOwner : null,
       tautulli: Object.fromEntries(valid.filter((id) => /^\d+$/.test(users[id] ?? '')).map((id) => [id, users[id]])),
+      comfort: Object.fromEntries(valid.filter((id) => typeof comfort[id] === 'string' && comfort[id]).map((id) => [id, comfort[id].slice(0, 200)])),
     });
   }
 
